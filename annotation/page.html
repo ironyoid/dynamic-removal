@@ -1,0 +1,135 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<title>Moving or not?</title>
+<style>
+  body { margin: 0; padding: 14px 20px; background: #16181b; color: #e8e8e4; font: 17px/1.45 system-ui, sans-serif; }
+  h1 { font-size: 20px; margin: 0 0 4px; }
+  p { margin: 0 0 10px; color: #b9bab5; }
+  button { font: inherit; color: inherit; background: #2b2f35; border: 1px solid #4a5058; border-radius: 6px; padding: 8px 14px; margin: 0 8px 8px 0; cursor: pointer; }
+  button:hover, button:focus-visible { background: #3a4048; }
+  b.key { background: #e8e8e4; color: #16181b; border-radius: 4px; padding: 0 7px; margin-right: 6px; }
+  #frame { position: relative; display: inline-block; }
+  #frame img { display: block; max-width: 100%; max-height: calc(100vh - 190px); }
+  #frame canvas { position: absolute; inset: 0; width: 100%; height: 100%; cursor: crosshair; }
+  #message { color: #ffd166; min-height: 1.5em; }
+</style>
+<h1 id="title"></h1>
+<p id="help"></p>
+<div id="buttons"></div>
+<div id="message"></div>
+<div id="frame"></div>
+<script>
+const $ = id => document.getElementById(id)
+let piece, data, answers, keys = {}
+
+const load = async path => (await fetch(path)).json()
+const save = async () => {
+  const reply = await fetch("/" + piece, {method: "POST", body: JSON.stringify(answers)}).catch(() => null)
+  if (!reply || !reply.ok) alert("NOT SAVED. Is server.py still running?")
+}
+
+function show(title, help, buttons) {
+  $("title").textContent = title; $("help").textContent = help; $("message").textContent = ""
+  $("buttons").replaceChildren(); $("frame").replaceChildren(); keys = {}
+  for (const [key, text, action] of buttons) {
+    const button = document.createElement("button")
+    if (key) { button.innerHTML = `<b class="key">${{ArrowLeft: "←", ArrowRight: "→"}[key] || key}</b>`; keys[key] = action }
+    button.append(text); button.onclick = action; $("buttons").append(button)
+  }
+}
+
+async function start() {
+  const rows = []
+  for (const name of await load("/pieces")) {
+    const d = await load(`/${name}/piece.json`), a = await load(`/${name}/answers.json`)
+    const boxes = Object.values(a.boxes || {}).reduce((sum, list) => sum + list.length, 0)
+    const text = `${name}: photos ${a.boxes_done} of ${d.photos.length}, ${boxes} boxes`
+    rows.push(["", text, () => { piece = name; data = d; answers = a; next() }])
+  }
+  show("Choose a clip", "Every answer is saved at once. You can stop at any time and continue later.", rows)
+}
+
+function next() {
+  if (answers.boxes_done < data.photos.length) full(answers.boxes_done)
+  else show("This clip is finished.", "", [["Enter", "back to the list", start]])
+}
+
+const KINDS = {1: ["moving", "#00e5ff"], 3: ["standing", "#ffd166"], 2: ["not sure", "#ff6b6b"]}
+const MOMENTS = ["3 s earlier", "1 s earlier", "now", "1 s later", "3 s later"]
+
+async function full(n) {
+  const p = data.photos[n], rows = await load(`/${piece}/${p.points}`)
+  const list = answers.boxes[n] = answers.boxes[n] || []
+  let shown = 2, dots = true, start = null, now = null
+  const image = new Image(), canvas = document.createElement("canvas")
+  const last = () => list[list.length - 1]
+
+
+  function pick(b) {
+    const inside = rows.filter(([u, v, d, h]) => u > b.rect[0] && u < b.rect[2] && v > b.rect[1] && v < b.rect[3] && h > 10)
+    const near = inside.map(x => x[2]).sort((x, y) => x - y)
+    const starts = []
+    for (const d of near) if ((!starts.length || d >= starts[starts.length - 1] + b.thick) && near.filter(x => x >= d && x < d + 50).length >= 8) starts.push(d)
+    b.group = Math.min(b.group, Math.max(starts.length - 1, 0))
+    const front = starts[b.group]
+    b.points = front === undefined ? [] : inside.filter(x => x[2] >= front && x[2] < front + b.thick).map(x => x[4])
+  }
+  function draw() {
+    canvas.width = image.naturalWidth; canvas.height = image.naturalHeight
+    if (shown !== 2) return
+    const pen = canvas.getContext("2d"), r = image.naturalWidth / 960
+    if (dots) { pen.fillStyle = "rgba(255, 255, 255, 0.55)"; for (const [u, v] of rows) pen.fillRect(u - r, v - r, 2 * r, 2 * r) }
+    pen.lineWidth = 3
+    for (const b of list) {
+      const color = KINDS[b.label][1], chosen = new Set(b.points)
+      pen.strokeStyle = color; pen.strokeRect(b.rect[0], b.rect[1], b.rect[2] - b.rect[0], b.rect[3] - b.rect[1])
+      pen.fillStyle = color
+      for (const x of rows) if (chosen.has(x[4])) { pen.beginPath(); pen.arc(x[0], x[1], 3 * r, 0, 7); pen.fill() }
+    }
+    if (start && now) { pen.strokeStyle = "#ffffff"; pen.strokeRect(start[0], start[1], now[0] - start[0], now[1] - start[1]) }
+  }
+  function tell() {
+    const b = last()
+    $("message").textContent = !b ? "" : b.points.length
+      ? `Last box: ${b.points.length} points, ${KINDS[b.label][0]}. Keys 1-3 change it. F / N: the next thing behind / in front. Mouse wheel: depth ${(b.thick / 100).toFixed(1)} m.`
+      : "No lidar points in this box. Press Z to remove it."
+  }
+  async function step(change) { if (last() && shown === 2) { last().group = Math.max(0, last().group + change); pick(last()); tell(); draw(); await save() } }
+  async function label(value) { if (last()) { last().label = value; tell(); draw(); await save() } }
+  function flip(step) {
+    shown = Math.min(4, Math.max(0, shown + step))
+    image.src = `/${piece}/${p.frames[shown]}`
+    $("title").textContent = `Photo ${n + 1} of ${data.photos.length}: ${p.title}` + (shown === 2 ? "" : ` (${MOMENTS[shown]}, only to look)`)
+  }
+
+  show(`Photo ${n + 1} of ${data.photos.length}: ${p.title}`,
+       "Box every person, animal and vehicle that has lidar points (white dots). Then 1 = moving, 2 = standing or parked, 3 = not sure. " +
+       "← → show the photos 1 and 3 seconds before and after. Everything without a box counts as static.",
+       [["Enter", "next photo", async () => { answers.boxes_done = n + 1; await save(); next() }],
+        ["Backspace", "previous photo", () => { if (n) { answers.boxes_done = n - 1; full(n - 1) } }],
+        ["1", "moving", () => label(1)], ["2", "standing", () => label(3)], ["3", "not sure", () => label(2)],
+        ["z", "remove the last box", async () => { list.pop(); tell(); draw(); await save() }],
+        ["f", "next thing behind", () => step(1)], ["n", "next thing in front", () => step(-1)],
+        ["ArrowLeft", "earlier", () => flip(-1)], ["ArrowRight", "later", () => flip(1)],
+        ["p", "white dots on/off", () => { dots = !dots; draw() }]])
+  const at = event => { const f = image.naturalWidth / canvas.clientWidth; return [event.offsetX * f, event.offsetY * f] }
+  canvas.style.cursor = "crosshair"; canvas.style.touchAction = "none"
+  canvas.onpointerdown = event => { if (shown === 2) { start = now = at(event); canvas.setPointerCapture(event.pointerId) } }
+  canvas.onpointermove = event => { if (start) { now = at(event); draw() } }
+  canvas.onpointerup = async event => {
+    if (!start) return
+    const end = at(event), b = {rect: [Math.min(start[0], end[0]), Math.min(start[1], end[1]), Math.max(start[0], end[0]), Math.max(start[1], end[1])], thick: 100, label: 1, group: 0}
+    start = null
+    if (b.rect[2] - b.rect[0] > 8 && b.rect[3] - b.rect[1] > 8) { pick(b); list.push(b); tell(); await save() }
+    draw()
+  }
+  canvas.onwheel = async event => { event.preventDefault(); if (last() && shown === 2) { last().thick = Math.max(20, last().thick + (event.deltaY < 0 ? 50 : -50)); pick(last()); tell(); draw(); await save() } }
+  image.onload = draw; image.src = `/${piece}/${p.file}`; $("frame").append(image, canvas)
+  tell()
+}
+
+document.onkeydown = event => { if (keys[event.key] && !event.repeat) { event.preventDefault(); keys[event.key]() } }
+start()
+</script>
+</html>

@@ -1,0 +1,65 @@
+dufomap:
+  type: article
+  title: "DUFOMap: Efficient Dynamic Awareness Mapping"
+  author: ["Duberg, Daniel", "Zhang, Qingwen", "Jia, MingKai", "Jensfelt, Patric"]
+  date: 2024
+  parent:
+    type: periodical
+    title: IEEE Robotics and Automation Letters
+    volume: 9
+
+mapmos:
+  type: article
+  title: Building Volumetric Beliefs for Dynamic Environments Exploiting Map-Based Moving Object Segmentation
+  author: ["Mersch, Benedikt", "Guadagnino, Tiziano", "Chen, Xieyuanli", "Vizzo, Ignacio", "Behley, Jens", "Stachniss, Cyrill"]
+  date: 2023
+  parent:
+    type: periodical
+    title: IEEE Robotics and Automation Letters
+    volume: 8
+
+minkowski:
+  type: article
+  title: "4D Spatio-Temporal ConvNets: Minkowski Convolutional Neural Networks"
+  author: ["Choy, Christopher", "Gwak, JunYoung", "Savarese, Silvio"]
+  date: 2019
+  parent:
+    type: proceedings
+    title: IEEE/CVF Conference on Computer Vision and Pattern Recognition (CVPR)
+
+maskrcnn:
+  type: article
+  title: Mask R-CNN
+  author: ["He, Kaiming", "Gkioxari, Georgia", "Dollár, Piotr", "Girshick, Ross"]
+  date: 2017
+  parent:
+    type: proceedings
+    title: IEEE International Conference on Computer Vision (ICCV)
+
+coco:
+  type: article
+  title: "Microsoft COCO: Common Objects in Context"
+  author: ["Lin, Tsung-Yi", "Maire, Michael", "Belongie, Serge", "Hays, James", "Perona, Pietro", "Ramanan, Deva", "Dollár, Piotr", "Zitnick, C. Lawrence"]
+  date: 2014
+  parent:
+    type: proceedings
+    title: European Conference on Computer Vision (ECCV)
+
+dbscan:
+  type: article
+  title: A Density-Based Algorithm for Discovering Clusters in Large Spatial Databases with Noise
+  author: ["Ester, Martin", "Kriegel, Hans-Peter", "Sander, Jörg", "Xu, Xiaowei"]
+  date: 1996
+  parent:
+    type: proceedings
+    title: International Conference on Knowledge Discovery and Data Mining (KDD)
+
+kb:
+  type: article
+  title: A Generic Camera Model and Calibration Method for Conventional, Wide-Angle, and Fish-Eye Lenses
+  author: ["Kannala, Juho", "Brandt, Sami S."]
+  date: 2006
+  parent:
+    type: periodical
+    title: IEEE Transactions on Pattern Analysis and Machine Intelligence
+    volume: 28
