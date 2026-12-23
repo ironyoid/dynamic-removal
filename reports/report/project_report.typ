@@ -231,7 +231,7 @@ I used existing implementations of both motion filters and both networks. I had 
 
 In one recording my program marked a folded umbrella as moving. The tracker had switched from the umbrella to a moving object and given both the same label. I changed the code to check each second of a track separately and skip uncertain parts during training.
 
-#sub[What was left of a parked car]
+#sub[The row of points under a parked car]
 
 When grouping objects, I ignored the lowest 20~cm above the road. This kept the ground out of the clusters but left a row of points along the bottom of parked cars.
 
